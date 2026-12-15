@@ -48,6 +48,10 @@ func newTestTemplateRepo(t *testing.T) (string, string) {
 	t.Setenv("GIT_AUTHOR_EMAIL", "test@example.com")
 	t.Setenv("GIT_COMMITTER_NAME", "Template Test")
 	t.Setenv("GIT_COMMITTER_EMAIL", "test@example.com")
+	// Exercise byte-preserving transfers even with the Windows Git default.
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "core.autocrlf")
+	t.Setenv("GIT_CONFIG_VALUE_0", "true")
 	remote := filepath.Join(t.TempDir(), "remote.git")
 	testGit(t, "", "init", "--bare", "--initial-branch=main", remote)
 	seed := filepath.Join(t.TempDir(), "seed")
@@ -229,6 +233,44 @@ func TestGitTemplateRejectSymlinks(t *testing.T) {
 			}
 			assertGitTemplate(t, outside, "untouched.yaml", "original")
 		})
+	}
+}
+
+func TestGitTemplateAllowsSymlinkAboveRoot(t *testing.T) {
+	remote, _ := newTestTemplateRepo(t)
+	parent := t.TempDir()
+	alias := filepath.Join(t.TempDir(), "parent-alias")
+	if err := os.Symlink(parent, alias); err != nil {
+		t.Skipf("directory symlinks unavailable: %v", err)
+	}
+	for _, existing := range []bool{false, true} {
+		name := "new-root"
+		if existing {
+			name = "existing-root"
+			if err := os.Mkdir(filepath.Join(parent, name), 0755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		local := filepath.Join(alias, name)
+		if _, err := executeGitTemplate(t, false, local, remote); err != nil {
+			t.Fatalf("import through ancestor symlink: %v", err)
+		}
+		assertGitTemplate(t, local, "pod--v1/default.yaml", "columns: []\n")
+		writeGitTemplate(t, local, "pod--v1/default.yaml", "updated\r\n")
+		if _, err := executeGitTemplate(t, true, local, remote); err != nil {
+			t.Fatalf("export through ancestor symlink: %v", err)
+		}
+		got, err := runTemplateGit(context.Background(), "", "--git-dir", remote, "show", "HEAD:pod--v1/default.yaml")
+		if err != nil || got != "updated\r\n" {
+			t.Fatalf("unexpected exported template: %q, %v", got, err)
+		}
+		// Reset the remote fixture before exercising the next root.
+		seed := filepath.Join(t.TempDir(), "reset")
+		testGit(t, "", "clone", "--", remote, seed)
+		writeGitTemplate(t, seed, "pod--v1/default.yaml", "columns: []\n")
+		testGit(t, seed, "add", ".")
+		testGit(t, seed, "commit", "-m", "Reset template")
+		testGit(t, seed, "push", "origin", "HEAD")
 	}
 }
 

@@ -126,7 +126,10 @@ the selected branch. Import never modifies the remote repository.`,
 }
 
 func runTemplateGit(ctx context.Context, dir string, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "git", args...)
+	// Do not let platform-wide Git defaults rewrite template bytes on checkout
+	// or commit (Git for Windows commonly enables core.autocrlf).
+	gitArgs := append([]string{"-c", "core.autocrlf=false"}, args...)
+	cmd := exec.CommandContext(ctx, "git", gitArgs...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
 	output, err := cmd.CombinedOutput()
@@ -182,9 +185,10 @@ func isGitTemplate(name string) bool {
 	return false
 }
 
-// Reject symlinks in every destination component, including existing files,
-// so untrusted repositories cannot redirect writes outside the template root.
-func checkTemplateDestination(path string) error {
+// Reject symlinks at the destination root and below, including existing files.
+// Ancestors above the user-selected root may legitimately be symlinks, such as
+// /var -> /private/var on macOS; they do not redirect writes out of that root.
+func checkTemplateDestination(path, root string) error {
 	for {
 		info, err := os.Lstat(path)
 		if err != nil && !os.IsNotExist(err) {
@@ -193,15 +197,23 @@ func checkTemplateDestination(path string) error {
 		if err == nil && info.Mode()&os.ModeSymlink != 0 {
 			return fmt.Errorf("refusing symlink destination %s", path)
 		}
+		if path == root {
+			return nil
+		}
 		parent := filepath.Dir(path)
 		if parent == path {
-			return nil
+			return fmt.Errorf("destination is outside template root %s", root)
 		}
 		path = parent
 	}
 }
 
 func copyGitTemplates(source, destination string, files []string) error {
+	var err error
+	destination, err = filepath.Abs(destination)
+	if err != nil {
+		return err
+	}
 	incoming := map[string]bool{}
 	for _, file := range files {
 		incoming[file] = true
@@ -211,7 +223,7 @@ func copyGitTemplates(source, destination string, files []string) error {
 		stem := strings.TrimSuffix(file, filepath.Ext(file))
 		for _, ext := range templateExtensions {
 			path := filepath.Join(destination, stem+ext)
-			if err := checkTemplateDestination(path); err != nil {
+			if err := checkTemplateDestination(path, destination); err != nil {
 				return err
 			}
 			if info, err := os.Lstat(path); err == nil && !info.Mode().IsRegular() {

@@ -240,8 +240,11 @@ their contents. Templates with the same resource directory and name are
 **overwritten automatically**; obsolete same-name formats are removed so an old
 YAML file cannot shadow a newly imported `.tpl` file. If the source contains both
 formats, both are kept. Unrelated templates and repository metadata are preserved.
-Symlink template files and destination paths are rejected to prevent writes
-outside the template root.
+Symlink template files, the destination root itself, and paths within that root
+are rejected to prevent writes outside the template root. Symlinks above the
+chosen root (such as macOS's `/var`) are allowed. Git's automatic line-ending
+conversion is disabled for these commands so platform defaults do not rewrite
+template contents.
 
 Git must be installed. Import only reads the remote repository. Export clones it
 into a temporary directory, commits changed templates, and pushes directly to
