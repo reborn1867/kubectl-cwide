@@ -8,7 +8,7 @@ func NewCmdTemplate() *cobra.Command {
 		Aliases:    []string{"tpl"},
 		SuggestFor: []string{"tmpl", "templates"},
 		Short:      "Manage column templates",
-		Long: `Create and list column templates used by 'get'.
+		Long: `Create, list, edit, and share column templates used by 'get'.
 
 Templates are stored in the template root directory (set via --template-path or
 the config file created by 'init').`,
@@ -22,6 +22,8 @@ the config file created by 'init').`,
 	templateCMD.AddCommand(NewCmdEdit())
 	templateCMD.AddCommand(NewCmdLint())
 	templateCMD.AddCommand(NewCmdScaffold())
+	templateCMD.AddCommand(NewCmdImport())
+	templateCMD.AddCommand(NewCmdExport())
 
 	return templateCMD
 }

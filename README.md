@@ -14,6 +14,7 @@ Managing Kubernetes resources often requires printing extra columns for specific
 - **Customizable Output**: Define and persist custom column formats for specific resource types with ease.
 - **Editable Templates**: Modify and extend templates as needed to suit your workflow. Use `template edit` to open templates directly in your preferred editor.
 - **Team Collaboration**: Share custom column templates with team members via Kubernetes ConfigMaps using `configmap push` and `configmap sync`.
+- **Git Template Sharing**: Download and upload templates with `template import` and `template export`, automatically replacing templates with the same names.
 - **Community Marketplace**: Browse and install community-shared templates from GitHub with `marketplace list`, `search`, and `install`.
 - **Built-in Template Functions**: Use specialized functions like `probeCheck` to perform live health checks on pod probe endpoints directly in your templates.
 - **Resource Tree View**: Visualize relationships between Kubernetes resources (owner references, label selectors, field references) with the `tree` command — including ancestor walks (`--reverse`), bounded depth, and automatic cycle detection.
@@ -206,6 +207,49 @@ List all templates (both `.yaml` and `.tpl`):
 ```sh
 kubectl cwide template list -r pod
 ```
+
+### Import and Export Templates with Git
+
+Download templates from the default repository,
+[`reborn1867/kubectl-cwide-templates`](https://github.com/reborn1867/kubectl-cwide-templates),
+or upload your local templates to it:
+
+```sh
+# kc can be your alias for kubectl
+kc cwide template import
+kc cwide template export
+
+# Use an explicit local template root
+kubectl cwide template import --template-path /tmp/cwide
+kubectl cwide template export --template-path /tmp/cwide
+
+# Share through your own repository and an existing branch
+kubectl cwide template import --repo https://github.com/myorg/templates --branch main
+kubectl cwide template export --repo https://github.com/myorg/templates --branch main \
+  --message "Update shared templates"
+```
+
+Both commands use the configured template path unless `--template-path` is
+provided. `--repo` accepts a Git URL (HTTPS or SSH) or a local Git repository path;
+`--branch` defaults to the repository's default branch. Resource directories such
+as `pod--v1` and `deployment-apps-v1`, plus `_shared` helpers, are stored at the
+**repository root**, matching the default repository's layout.
+
+All `.yaml`, `.yml`, and `.tpl` template files are transferred without changing
+their contents. Templates with the same resource directory and name are
+**overwritten automatically**; obsolete same-name formats are removed so an old
+YAML file cannot shadow a newly imported `.tpl` file. If the source contains both
+formats, both are kept. Unrelated templates and repository metadata are preserved.
+Symlink template files and destination paths are rejected to prevent writes
+outside the template root.
+
+Git must be installed. Import only reads the remote repository. Export clones it
+into a temporary directory, commits changed templates, and pushes directly to
+the selected branch using your existing Git credentials. Configure `git user.name`
+and `git user.email` and ensure you have write access (and that branch protection
+allows direct pushes). Use your own repository if you cannot push to the default
+one. Identical exports do not create commits; export never force-pushes. These
+commands do not require access to a Kubernetes cluster.
 
 ### Customization on Default Kubernetes Objects
 For default k8s objects, kubectl-cwide generates a special template with mark `$_defaultPrinterField` to indicate that the column is printed by default printer of kubectl. You are free to build your customized output by appending new column, rearrange columns order or redo the whole output from scratch.
