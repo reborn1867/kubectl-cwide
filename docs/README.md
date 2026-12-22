@@ -27,6 +27,7 @@ examples and reference material previously in the main README.
 ## Viewing resources
 
 - [Column selection, output formats, sorting, and filtering](guide.md#get-column-selection-output-formats-sort-and-filter)
+- [Displaying labels and annotations](guide.md#metadata-columns)
 - [Resource trees and relationship rules](guide.md#resource-tree)
 - [Tree depth limits, cycle detection, and reverse walks](guide.md#tree-bounded-depth-cycle-detection-and-reverse-walks)
 

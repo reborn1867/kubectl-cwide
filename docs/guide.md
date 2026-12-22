@@ -546,6 +546,29 @@ kubectl cwide get pod -c NAME,STATUS,AGE
 
 Column names are case-insensitive and matched against the header text emitted by the template. If a name doesn't match, the command errors out and lists the available headers.
 
+#### Metadata columns
+
+Use `--show-labels` and `--show-annotations` to append `LABELS` and/or
+`ANNOTATIONS` columns. Each object's metadata is rendered as sorted `key=value`
+pairs (`<none>` when empty). The columns are added after `-c/--columns`
+selection, so a projected view still gets them, and compose with `--sort-by`,
+`--filter`, and template-driven output formats.
+
+```sh
+kubectl cwide get pod --show-labels
+kubectl cwide get pod -c NAME,STATUS --show-labels --show-annotations
+```
+
+`tree` supports the same flags, appending `labels=…` / `annotations=…` to each
+node's line:
+
+```sh
+kubectl cwide tree deployment/nginx --show-labels
+```
+
+`--show-labels` follows kubectl's metadata display convention;
+`--show-annotations` is a cwide addition, not an upstream kubectl flag.
+
 #### `-o/--output` — native and template-driven output
 
 Two families of output formats:
